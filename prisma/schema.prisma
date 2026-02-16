@@ -1,0 +1,259 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  STAFF
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  role      Role     @default(STAFF)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([email])
+  @@index([role])
+  @@map("users")
+}
+
+model Supplier {
+  id            String           @id @default(uuid())
+  name          String
+  contactPerson String?
+  email         String?
+  phone         String?
+  leadTimeDays  Int              @default(7)
+  batches       PurchaseBatch[]
+  createdAt     DateTime         @default(now())
+
+  @@map("suppliers")
+}
+
+model Drug {
+  id              String           @id @default(uuid())
+  name            String           @unique
+  category        String?
+  manufacturer    String?
+  description     String?
+  minReorderLevel Int              @default(10)
+  maxStockLevel   Int              @default(100)
+  batches         PurchaseBatch[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@map("drugs")
+}
+
+model PurchaseBatch {
+  id                String   @id @default(uuid())
+  batchNumber       String
+  drugId            String
+  drug              Drug     @relation(fields: [drugId], references: [id])
+  supplierId        String?
+  supplier          Supplier?  @relation(fields: [supplierId], references: [id])
+  
+  expiryDate        DateTime
+  unitCost          Float
+  quantityReceived  Int
+  quantityRemaining Int
+  
+  receivedAt        DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  salesItems        SaleItem[]
+  movements         InventoryMovement[]
+
+  @@index([drugId, expiryDate])
+  @@map("purchase_batches")
+}
+
+model Sale {
+  id          String      @id @default(uuid())
+  totalAmount Float
+  soldAt      DateTime    @default(now())
+  soldBy      String?      // UserId
+  items       SaleItem[]
+  
+  @@map("sales")
+}
+
+model SaleItem {
+  id            String         @id @default(uuid())
+  saleId        String
+  sale          Sale           @relation(fields: [saleId], references: [id])
+  
+  batchId       String
+  batch         PurchaseBatch  @relation(fields: [batchId], references: [id])
+  drugId        String
+  
+  quantitySold  Int
+  sellingPrice  Float
+  totalPrice    Float
+
+  @@map("sale_items")
+}
+
+enum MovementType {
+  PURCHASE
+  SALE
+  ADJUSTMENT
+  IMPORT
+}
+
+model InventoryMovement {
+  id        String         @id @default(uuid())
+  batchId   String
+  batch     PurchaseBatch  @relation(fields: [batchId], references: [id])
+  
+  type      MovementType
+  quantityChange Int        // Positive or Negative
+  reason    String?
+  createdAt DateTime       @default(now())
+  
+  @@map("inventory_movements")
+}
+
+model DatasetAnalysis {
+  id          String   @id @default(uuid())
+  fileName    String
+  fileType    String   // csv, xlsx, json
+  uploadedBy  String   // User ID
+  datasetType String   @default("INVENTORY") // INVENTORY, SALES
+  uploadedAt  DateTime @default(now())
+  
+  // AI Analysis Results
+  summary     String   @db.Text
+  insights    Json     // Key insights, trends, anomalies
+  metrics     Json     // Calculated metrics
+  
+  // Metadata
+  rowCount    Int
+  periodStart DateTime?
+  periodEnd   DateTime?
+  
+  @@map("dataset_analyses")
+}
+
+
+
+model Subscription {
+  id               String             @id @default(uuid())
+  userId           String
+  subscriptionId   String             @unique
+  planId           String
+  status           SubscriptionStatus
+  startDate        DateTime?
+  nextBillingDate  DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  payments Payment[]
+
+  @@index([userId])
+  @@map("subscriptions")
+}
+
+model Payment {
+  id             String   @id @default(uuid())
+  subscriptionId String
+  paypalSaleId   String   @unique
+  amount         Decimal
+  currency       String
+  paidAt         DateTime
+  createdAt      DateTime @default(now())
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [subscriptionId])
+
+  @@map("payments")
+}
+
+enum SubscriptionStatus {
+  PENDING
+  ACTIVE
+  CANCELLED
+  SUSPENDED
+}
+
+// ============================================
+// PREDICTION & ANALYTICS MODELS
+// ============================================
+
+enum PredictionType {
+  DEMAND_FORECAST
+  REORDER_PREDICTION
+  EXPIRY_RISK
+  PROFIT_TREND
+}
+
+enum EntityType {
+  DRUG
+  BATCH
+  SUPPLIER
+}
+
+model PredictionModel {
+  id              String   @id @default(uuid())
+  type            PredictionType
+  version         String
+  trainedAt       DateTime @default(now())
+  dataPointsUsed  Int      // Number of real records used for training
+  accuracy        Float?   // Model accuracy score (MAPE, RMSE, etc.)
+  config          Json     // Model hyperparameters and settings
+  isActive        Boolean  @default(true)
+  
+  predictions     Prediction[]
+  
+  @@index([type, isActive])
+  @@map("prediction_models")
+}
+
+model Prediction {
+  id              String          @id @default(uuid())
+  modelId         String
+  model           PredictionModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  
+  targetEntityId  String          // DrugId or BatchId from real data
+  targetType      EntityType
+  predictionType  PredictionType
+  
+  predictedValue  Float           // Forecasted metric
+  confidence      Float           // Prediction confidence (0-1)
+  features        Json            // Input features used for this prediction
+  
+  createdAt       DateTime        @default(now())
+  expiresAt       DateTime        // Predictions expire after 7-30 days
+  
+  actualValue     Float?          // Real value when available (for accuracy tracking)
+  actualRecordedAt DateTime?      // When actual value was recorded
+  
+  @@index([targetEntityId, targetType])
+  @@index([predictionType, createdAt])
+  @@index([expiresAt])
+  @@map("predictions")
+}
+
+model FeatureSnapshot {
+  id              String     @id @default(uuid())
+  entityId        String     // Drug/Batch/Supplier ID
+  entityType      EntityType
+  
+  features        Json       // Computed features (sales_velocity, turnover_rate, etc.)
+  
+  calculatedAt    DateTime   @default(now())
+  periodStart     DateTime   // Feature calculation window start
+  periodEnd       DateTime   // Feature calculation window end
+  
+  @@index([entityId, entityType, calculatedAt])
+  @@map("feature_snapshots")
+}
