@@ -33,11 +33,15 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
+// @ts-nocheck
 const express_1 = require("express");
 const inventoryController = __importStar(require("../controllers/inventory.controller"));
 const jwt_middleware_1 = require("../middleware/jwt.middleware");
+const rbac_middleware_1 = require("../middleware/rbac.middleware");
 const router = (0, express_1.Router)();
-router.use(jwt_middleware_1.protect); // All inventory routes are protected
-router.get('/status', inventoryController.getStatus);
-router.post('/batch', inventoryController.addBatch);
+router.use(jwt_middleware_1.protect);
+router.get('/status', (0, rbac_middleware_1.staffOrAdmin)(), inventoryController.getStatus);
+router.get('/expiry-risk', (0, rbac_middleware_1.adminOnly)(), inventoryController.getExpiryRisk);
+router.get('/metadata', (0, rbac_middleware_1.adminOnly)(), inventoryController.getMetadata);
+router.post('/purchase', (0, rbac_middleware_1.adminOnly)(), inventoryController.addBatch);
 exports.default = router;

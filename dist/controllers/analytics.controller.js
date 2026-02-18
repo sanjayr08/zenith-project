@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getDashboardAnalytics = void 0;
+exports.getPurchaseSummary = exports.getDashboardAnalytics = void 0;
 const prismaClient_1 = __importDefault(require("../prismaClient"));
 const catchAsync_1 = require("../utils/catchAsync");
 exports.getDashboardAnalytics = (0, catchAsync_1.catchAsync)(async (req, res) => {
@@ -45,5 +45,13 @@ exports.getDashboardAnalytics = (0, catchAsync_1.catchAsync)(async (req, res) =>
             expiryRisk,
             profitStats
         }
+    });
+});
+exports.getPurchaseSummary = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    const { AnalyticsService } = require('../services/AnalyticsService'); // Lazy load to avoid circular deps if any
+    const summary = await AnalyticsService.getPurchaseSummary();
+    res.status(200).json({
+        status: 'success',
+        data: summary
     });
 });

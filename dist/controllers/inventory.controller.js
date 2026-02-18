@@ -1,52 +1,33 @@
 "use strict";
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.addBatch = exports.getStatus = void 0;
-const prismaClient_1 = __importDefault(require("../prismaClient"));
+exports.getMetadata = exports.addBatch = exports.getExpiryRisk = exports.getStatus = void 0;
+const InventoryService_1 = require("../services/InventoryService");
 const catchAsync_1 = require("../utils/catchAsync");
 exports.getStatus = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    const inventory = await prismaClient_1.default.drugMaster.findMany({
-        include: {
-            batches: {
-                where: { quantity: { gt: 0 } },
-                orderBy: { expiryDate: 'asc' }
-            }
-        }
-    });
+    const status = await InventoryService_1.InventoryService.getStatus();
     res.status(200).json({
         status: 'success',
-        data: inventory
+        data: status
+    });
+});
+exports.getExpiryRisk = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    const risk = await InventoryService_1.InventoryService.getExpiryRisk();
+    res.status(200).json({
+        status: 'success',
+        data: risk
     });
 });
 exports.addBatch = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    const { drugId, supplierId, batchNumber, expiryDate, quantity, purchasePrice, sellingPrice } = req.body;
-    const batch = await prismaClient_1.default.$transaction(async (tx) => {
-        const newBatch = await tx.inventoryBatch.create({
-            data: {
-                drugId,
-                supplierId,
-                batchNumber,
-                expiryDate: new Date(expiryDate),
-                quantity: Number(quantity),
-                initialQty: Number(quantity),
-                purchasePrice: Number(purchasePrice),
-                sellingPrice: Number(sellingPrice)
-            }
-        });
-        await tx.inventoryMovement.create({
-            data: {
-                batchId: newBatch.id,
-                type: 'IN',
-                quantity: Number(quantity),
-                reason: 'Purchase'
-            }
-        });
-        return newBatch;
-    });
+    const batch = await InventoryService_1.InventoryService.addBatch(req.body);
     res.status(201).json({
         status: 'success',
         data: batch
+    });
+});
+exports.getMetadata = (0, catchAsync_1.catchAsync)(async (req, res) => {
+    const metadata = await InventoryService_1.InventoryService.getMetadata();
+    res.status(200).json({
+        status: 'success',
+        data: metadata
     });
 });

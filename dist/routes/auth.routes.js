@@ -37,5 +37,6 @@ const express_1 = require("express");
 const authController = __importStar(require("../controllers/auth.controller"));
 const router = (0, express_1.Router)();
 router.post('/login', authController.login);
-router.post('/register', authController.register);
+// Register endpoint removed - only ADMIN can create users via /api/users
+// router.post('/register', authController.register);
 exports.default = router;

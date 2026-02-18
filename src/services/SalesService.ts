@@ -1,6 +1,6 @@
-
 import prisma from '../prismaClient';
 import { AppError } from '../utils/AppError';
+import StockAlertService from './StockAlertService';
 
 interface SaleRequestItem {
     drugId: string;
@@ -14,7 +14,8 @@ export class SalesService {
      * All inventory updates and sale records are handled within a single atomic transaction.
      */
     static async processSale(userId: string, items: SaleRequestItem[]) {
-        return await prisma.$transaction(async (tx: any) => {
+        // Process sale within transaction
+        const sale = await prisma.$transaction(async (tx: any) => {
             let totalAmount = 0;
             const saleItemsData = [];
 
@@ -23,7 +24,7 @@ export class SalesService {
                 const { drugId, quantity, sellingPrice } = item;
 
                 if (quantity <= 0) {
-                    throw new AppError(`Invalid quantity for item: ${quantity}`, 400);
+                    throw new AppError(`Invalid quantity for item: ${quantity} `, 400);
                 }
 
                 // 2. Fetch valid batches for this drug, ordered by expiryDate ASC (FEFO)
@@ -42,7 +43,7 @@ export class SalesService {
 
                 if (totalAvailable < quantity) {
                     const drugName = (await tx.drug.findUnique({ where: { id: drugId } }))?.name || drugId;
-                    throw new AppError(`Insufficient stock for ${drugName}. Requested: ${quantity}, Available: ${totalAvailable}`, 400);
+                    throw new AppError(`Insufficient stock for ${drugName}.Requested: ${quantity}, Available: ${totalAvailable} `, 400);
                 }
 
                 // 4. Deduct stock batch-by-batch (FEFO)
@@ -110,6 +111,46 @@ export class SalesService {
             });
 
             return sale;
+        });
+
+        // Check for low stock alerts after sale is committed (non-blocking)
+        try {
+            const soldDrugIds = items.map(item => item.drugId);
+            for (const drugId of soldDrugIds) {
+                await StockAlertService.checkAndAlertLowStock(drugId);
+            }
+        } catch (error) {
+            console.error('[SalesService] Error checking stock alerts:', error);
+            // Don't fail the sale if alert check fails
+        }
+
+        return sale;
+    }
+
+    /**
+     * Get recent sales history with items and drug details.
+     */
+    static async getRecentHistory(limit: number = 50) {
+        return await prisma.sale.findMany({
+            take: limit,
+            orderBy: {
+                createdAt: 'desc'
+            },
+            include: {
+                items: {
+                    include: {
+                        drug: true,
+                        batch: true
+                    }
+                },
+                user: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true
+                    }
+                }
+            }
         });
     }
 }

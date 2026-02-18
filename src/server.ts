@@ -3,12 +3,16 @@ import http from 'http';
 import app from './app';
 import prisma from './prismaClient';
 import { initSocket } from './socket';
+import AnalyticsEmailJob from './jobs/analyticsEmailJob';
 
 const PORT = process.env.PORT || 5000;
 const server = http.createServer(app);
 
 // Initialize Socket.IO
 initSocket(server);
+
+// Initialize scheduled jobs
+AnalyticsEmailJob.scheduleWeeklyDigest();
 
 async function start() {
     try {

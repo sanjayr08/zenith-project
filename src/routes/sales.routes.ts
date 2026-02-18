@@ -9,6 +9,7 @@ const router = Router();
 router.use(protect);
 
 router.get('/analytics', SalesController.getAnalytics);
+router.get('/history', SalesController.getHistory);
 router.post('/', SalesController.createSale);
 
 export default router;

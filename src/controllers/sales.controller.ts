@@ -49,5 +49,16 @@ export class SalesController {
             data: analytics
         });
     });
+
+    /**
+     * Get recent sales history
+     */
+    static getHistory = catchAsync(async (req: Request, res: Response) => {
+        const history = await SalesService.getRecentHistory();
+        res.status(200).json({
+            status: 'success',
+            data: history
+        });
+    });
 }
 

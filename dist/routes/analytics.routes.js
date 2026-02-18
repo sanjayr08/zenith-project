@@ -36,7 +36,9 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const analyticsController = __importStar(require("../controllers/analytics.controller"));
 const jwt_middleware_1 = require("../middleware/jwt.middleware");
+const rbac_middleware_1 = require("../middleware/rbac.middleware");
 const router = (0, express_1.Router)();
 router.use(jwt_middleware_1.protect);
-router.get('/dashboard', analyticsController.getDashboardAnalytics);
+router.get('/dashboard', (0, rbac_middleware_1.adminOnly)(), analyticsController.getDashboardAnalytics);
+router.get('/purchases/summary', (0, rbac_middleware_1.staffOrAdmin)(), analyticsController.getPurchaseSummary); // Accessible by Staff
 exports.default = router;

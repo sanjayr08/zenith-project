@@ -9,6 +9,8 @@ const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const prismaClient_1 = __importDefault(require("../prismaClient"));
 const AppError_1 = require("../utils/AppError");
 const catchAsync_1 = require("../utils/catchAsync");
+const EmailService_1 = __importDefault(require("../services/EmailService"));
+const authEmail_1 = require("../templates/authEmail");
 exports.login = (0, catchAsync_1.catchAsync)(async (req, res) => {
     const { email, password } = req.body;
     if (!email || !password) {
@@ -22,17 +24,22 @@ exports.login = (0, catchAsync_1.catchAsync)(async (req, res) => {
     if (!user || !(await bcryptjs_1.default.compare(password, user.password))) {
         throw new AppError_1.AppError('Incorrect email or password', 401);
     }
+    if (!user.isActive) {
+        throw new AppError_1.AppError('Your account has been deactivated. Please contact an administrator.', 401);
+    }
     // 3. Issue JWT
-    const token = jsonwebtoken_1.default.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET || 'secret', { expiresIn: '90d' });
+    const token = jsonwebtoken_1.default.sign({ id: user.id, role: user.role }, process.env.JWT_SECRET || 'secret', { expiresIn: '24h' });
     // 4. Send response
     res.status(200).json({
         status: 'success',
-        accessToken: token,
-        user: {
-            id: user.id,
-            email: user.email,
-            name: user.name,
-            role: user.role
+        data: {
+            accessToken: token,
+            user: {
+                id: user.id,
+                email: user.email,
+                name: user.name,
+                role: user.role
+            }
         }
     });
 });
@@ -44,9 +51,27 @@ exports.register = (0, catchAsync_1.catchAsync)(async (req, res) => {
             name,
             email,
             password: hashedPassword,
-            role: role || 'PHARMACIST'
+            role: role || 'STAFF',
+            isActive: true
         }
     });
+    // Send welcome email (non-blocking)
+    try {
+        const loginUrl = process.env.FRONTEND_URL
+            ? `${process.env.FRONTEND_URL}/login`
+            : undefined;
+        const emailHtml = (0, authEmail_1.welcomeEmailTemplate)({
+            name: newUser.name,
+            email: newUser.email,
+            role: newUser.role,
+            loginUrl
+        });
+        await EmailService_1.default.sendEmail(newUser.email, `Welcome to Zenith Pharmacy - ${newUser.name}`, emailHtml, 'authEmail');
+    }
+    catch (emailError) {
+        console.error('[Auth] Failed to send welcome email:', emailError);
+        // Don't fail registration if email fails
+    }
     res.status(201).json({
         status: 'success',
         user: {

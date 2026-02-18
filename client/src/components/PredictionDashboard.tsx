@@ -117,7 +117,7 @@ const PredictionDashboard: React.FC = () => {
                     </div>
 
                     <div className="space-y-4">
-                        {reorderItems?.slice(0, 4).map((item: any, idx: number) => (
+                        {Array.isArray(reorderItems) && reorderItems.slice(0, 4).map((item: any, idx: number) => (
                             <div key={idx} className="p-4 rounded-xl bg-white/5 border border-white/10 hover:border-primary/30 transition-all group">
                                 <div className="flex justify-between items-start mb-2">
                                     <h4 className="font-bold text-slate-200 group-hover:text-primary transition-colors">{item.drugName}</h4>

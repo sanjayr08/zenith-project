@@ -1,83 +1,48 @@
 "use strict";
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
+var _a;
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.processSale = void 0;
-const prismaClient_1 = __importDefault(require("../prismaClient"));
-const catchAsync_1 = require("../utils/catchAsync");
+exports.SalesController = void 0;
+const SalesService_1 = require("../services/SalesService");
+const SalesAnalyticsService_1 = require("../services/SalesAnalyticsService");
 const AppError_1 = require("../utils/AppError");
-exports.processSale = (0, catchAsync_1.catchAsync)(async (req, res) => {
-    const { items } = req.body; // Array of { drugId: string, quantity: number }
-    if (!items || !items.length) {
-        throw new AppError_1.AppError('No items provided', 400);
+const catchAsync_1 = require("../utils/catchAsync");
+class SalesController {
+}
+exports.SalesController = SalesController;
+_a = SalesController;
+/**
+ * Create a new sale with FEFO logic
+ */
+SalesController.createSale = (0, catchAsync_1.catchAsync)(async (req, res, next) => {
+    const userId = req.user?.id;
+    const { items } = req.body;
+    if (!userId) {
+        return next(new AppError_1.AppError('User not authenticated', 401));
     }
-    const result = await prismaClient_1.default.$transaction(async (tx) => {
-        let totalAmount = 0;
-        const salesItemsData = [];
-        for (const item of items) {
-            const { drugId, quantity } = item;
-            let remainingToDeduct = quantity;
-            // FEFO: Get available batches ordered by expiry
-            const batches = await tx.inventoryBatch.findMany({
-                where: {
-                    drugId,
-                    quantity: { gt: 0 },
-                    expiryDate: { gt: new Date() }
-                },
-                orderBy: { expiryDate: 'asc' }
-            });
-            const totalInStock = batches.reduce((sum, b) => sum + b.quantity, 0);
-            if (totalInStock < quantity) {
-                throw new AppError_1.AppError(`Insufficient stock for drug ID ${drugId}`, 400);
-            }
-            for (const batch of batches) {
-                if (remainingToDeduct <= 0)
-                    break;
-                const deductAmount = Math.min(batch.quantity, remainingToDeduct);
-                // Update batch
-                await tx.inventoryBatch.update({
-                    where: { id: batch.id },
-                    data: { quantity: { decrement: deductAmount } }
-                });
-                // Log movement
-                await tx.inventoryMovement.create({
-                    data: {
-                        batchId: batch.id,
-                        type: 'OUT',
-                        quantity: deductAmount,
-                        reason: 'Sale'
-                    }
-                });
-                salesItemsData.push({
-                    batchId: batch.id,
-                    quantity: deductAmount,
-                    pricePerUnit: batch.sellingPrice,
-                    totalPrice: deductAmount * batch.sellingPrice
-                });
-                totalAmount += deductAmount * batch.sellingPrice;
-                remainingToDeduct -= deductAmount;
-            }
+    if (!items || !Array.isArray(items) || items.length === 0) {
+        return next(new AppError_1.AppError('Sale items are required', 400));
+    }
+    // Validate item structure
+    for (const item of items) {
+        if (!item.drugId || !item.quantity || !item.sellingPrice) {
+            return next(new AppError_1.AppError('Each item must have drugId, quantity, and sellingPrice', 400));
         }
-        // Create Transaction
-        const transaction = await tx.salesTransaction.create({
-            data: {
-                totalAmount,
-                items: {
-                    create: salesItemsData.map(si => ({
-                        batchId: si.batchId,
-                        quantity: si.quantity,
-                        pricePerUnit: si.pricePerUnit,
-                        totalPrice: si.totalPrice
-                    }))
-                }
-            },
-            include: { items: true }
-        });
-        return transaction;
-    });
+    }
+    const sale = await SalesService_1.SalesService.processSale(userId, items);
     res.status(201).json({
         status: 'success',
-        data: result
+        data: {
+            sale
+        }
+    });
+});
+/**
+ * Get real-time sales analytics
+ */
+SalesController.getAnalytics = (0, catchAsync_1.catchAsync)(async (req, res, next) => {
+    const analytics = await SalesAnalyticsService_1.SalesAnalyticsService.getProfitAnalysis();
+    res.status(200).json({
+        status: 'success',
+        data: analytics
     });
 });

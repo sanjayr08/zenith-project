@@ -26,6 +26,10 @@ exports.protect = (0, catchAsync_1.catchAsync)(async (req, res, next) => {
     if (!currentUser) {
         return next(new AppError_1.AppError('The user belonging to this token no longer exists.', 401));
     }
+    // 4. Check if user is active
+    if (!currentUser.isActive) {
+        return next(new AppError_1.AppError('Your account has been deactivated. Please contact an administrator.', 401));
+    }
     // 4. Grant access
     req.user = currentUser;
     next();

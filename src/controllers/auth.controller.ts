@@ -5,6 +5,8 @@ import jwt from 'jsonwebtoken';
 import prisma from '../prismaClient';
 import { AppError } from '../utils/AppError';
 import { catchAsync } from '../utils/catchAsync';
+import EmailService from '../services/EmailService';
+import { welcomeEmailTemplate } from '../templates/authEmail';
 
 export const login = catchAsync(async (req: Request, res: Response) => {
     const { email, password } = req.body;
@@ -63,6 +65,30 @@ export const register = catchAsync(async (req: Request, res: Response) => {
             isActive: true
         }
     });
+
+    // Send welcome email (non-blocking)
+    try {
+        const loginUrl = process.env.FRONTEND_URL
+            ? `${process.env.FRONTEND_URL}/login`
+            : undefined;
+
+        const emailHtml = welcomeEmailTemplate({
+            name: newUser.name,
+            email: newUser.email,
+            role: newUser.role,
+            loginUrl
+        });
+
+        await EmailService.sendEmail(
+            newUser.email,
+            `Welcome to Zenith Pharmacy - ${newUser.name}`,
+            emailHtml,
+            'authEmail'
+        );
+    } catch (emailError) {
+        console.error('[Auth] Failed to send welcome email:', emailError);
+        // Don't fail registration if email fails
+    }
 
     res.status(201).json({
         status: 'success',

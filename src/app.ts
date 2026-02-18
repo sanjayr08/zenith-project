@@ -20,6 +20,7 @@ import userRoutes from './routes/user.routes';
 import datasetAnalysisRoutes from './routes/datasetAnalysis.routes';
 import paypalRoutes from './routes/paypal.routes';
 import predictionRoutes from './routes/prediction.routes';
+import adminRoutes from './routes/admin.routes';
 
 // Routes
 app.use('/api/v1/auth', authRoutes);
@@ -30,6 +31,7 @@ app.use('/api/v1/analytics', analyticsRoutes);
 app.use('/api/v1/dataset-analysis', datasetAnalysisRoutes);
 app.use('/api/v1/paypal', paypalRoutes);
 app.use('/api/v1/predictions', predictionRoutes);
+app.use('/api/v1/admin', adminRoutes);
 
 // Error Handling
 app.use((err: any, req: Request, res: Response, next: NextFunction) => {
