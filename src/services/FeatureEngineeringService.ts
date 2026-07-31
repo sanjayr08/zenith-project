@@ -314,7 +314,7 @@ export class FeatureEngineeringService {
             data: {
                 entityId: drugId,
                 entityType: 'DRUG',
-                features: features,
+                features: features as any,
                 calculatedAt: new Date(),
                 periodStart: startDate,
                 periodEnd: endDate

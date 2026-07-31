@@ -141,7 +141,7 @@ export class PredictionService {
                 predictionType: 'DEMAND_FORECAST',
                 predictedValue: predictedQuantity,
                 confidence: confidence,
-                features: features,
+                features: features as any,
                 expiresAt: expirationDate
             }
         });

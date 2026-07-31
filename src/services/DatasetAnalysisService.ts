@@ -321,12 +321,12 @@ Format your response as JSON with the following structure:
      */
     static async importToInventory(analysisId: string) {
         // 1. Get the analysis record to find the file
-        const analysis = await (prisma as any).datasetAnalysis.findUnique({
+        const analysis = await prisma.datasetAnalysis.findUnique({
             where: { id: analysisId }
         });
 
-        if (!analysis) {
-            throw new Error('Analysis record not found');
+        if (!analysis || !analysis.filePath) {
+            throw new Error('Analysis record not found or missing file path');
         }
 
         // 2. Parse the file again using the stored path

@@ -5,10 +5,10 @@ import { catchAsync } from '../utils/catchAsync';
 export const getDashboardAnalytics = catchAsync(async (req: Request, res: Response) => {
   // 1. Sales Velocity (Last 30 days)
   const salesVelocity = await prisma.$queryRaw`
-    SELECT DATE(timestamp) as date, SUM("totalAmount") as total
-    FROM sales_transactions
-    WHERE timestamp > NOW() - INTERVAL '30 days'
-    GROUP BY DATE(timestamp)
+    SELECT DATE("soldAt") as date, SUM("totalAmount") as total
+    FROM sales
+    WHERE "soldAt" > NOW() - INTERVAL '30 days'
+    GROUP BY DATE("soldAt")
     ORDER BY date ASC
   `;
 
@@ -16,10 +16,10 @@ export const getDashboardAnalytics = catchAsync(async (req: Request, res: Respon
   const threeMonthsFromNow = new Date();
   threeMonthsFromNow.setDate(threeMonthsFromNow.getDate() + 90);
 
-  const expiryRisk = await prisma.inventoryBatch.findMany({
+  const expiryRisk = await prisma.purchaseBatch.findMany({
     where: {
       expiryDate: { lte: threeMonthsFromNow, gt: new Date() },
-      quantity: { gt: 0 }
+      quantityRemaining: { gt: 0 }
     },
     include: { drug: true },
     orderBy: { expiryDate: 'asc' }
@@ -28,13 +28,13 @@ export const getDashboardAnalytics = catchAsync(async (req: Request, res: Respon
   // 3. Profit Analytics
   const profitStats = await prisma.$queryRaw`
     SELECT 
-      dm.name as drugName,
-      SUM(si.quantity * (ib."sellingPrice" - ib."purchasePrice")) as totalProfit
-    FROM sales_items si
-    JOIN inventory_batches ib ON si."batchId" = ib.id
-    JOIN drug_masters dm ON ib."drugId" = dm.id
-    GROUP BY dm.name
-    ORDER BY totalProfit DESC
+      d.name as "drugName",
+      SUM(si."quantitySold" * (si."sellingPrice" - ib."unitCost")) as "totalProfit"
+    FROM sale_items si
+    JOIN purchase_batches ib ON si."batchId" = ib.id
+    JOIN drugs d ON si."drugId" = d.id
+    GROUP BY d.name
+    ORDER BY "totalProfit" DESC
     LIMIT 10
   `;
 

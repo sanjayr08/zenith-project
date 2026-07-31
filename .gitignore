@@ -14,6 +14,7 @@ build/
 # logs
 logs/
 *.log
+*.txt
 
 # prisma
 prisma/dev.db
@@ -22,5 +23,15 @@ prisma/dev.db
 .DS_Store
 Thumbs.db
 
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Temp / agent artefacts
+tmpclaude-*
+.agent/
+e2e_check.js
+pip_list.txt
 
 /src/generated/prisma

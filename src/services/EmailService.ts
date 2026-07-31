@@ -5,7 +5,7 @@
 
 import nodemailer, { Transporter } from 'nodemailer';
 import prisma from '../prismaClient';
-import AppError from '../utils/AppError';
+import { AppError } from '../utils/AppError';
 import { getEmailConfig } from '../config/email';
 
 class EmailService {
@@ -42,7 +42,7 @@ class EmailService {
     html: string,
     templateUsed: string = 'generic'
   ): Promise<void> {
-    let emailLogId: string;
+    let emailLogId: string | undefined;
 
     try {
       // Create pending log entry

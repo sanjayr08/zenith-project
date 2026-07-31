@@ -62,6 +62,7 @@ export class DatasetAnalysisController {
                     rowCount: parsedData.rowCount,
                     periodStart: parsedData.periodStart,
                     periodEnd: parsedData.periodEnd,
+                    filePath: file.path,
                     datasetType
                 }
             });

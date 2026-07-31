@@ -15,7 +15,8 @@ class StockAlertService {
   async checkAndAlertLowStock(drugId?: string): Promise<void> {
     try {
       // Find drugs below reorder point
-      const drugQuery: any = {
+      const query = {
+        where: drugId ? { id: drugId } : undefined,
         include: {
           batches: {
             where: {
@@ -27,17 +28,15 @@ class StockAlertService {
         },
       };
 
-      if (drugId) {
-        drugQuery.where = { id: drugId };
-      }
-
-      const drugs = await prisma.drug.findMany(drugQuery);
+      const drugs = await prisma.drug.findMany(query as any);
 
       const lowStockAlerts: LowStockAlertData[] = [];
 
       for (const drug of drugs) {
+        const batches = (drug as any).batches as Array<{ quantityRemaining: number; supplierId?: string }>;
+
         // Calculate total quantity remaining
-        const totalQuantity = drug.batches.reduce(
+        const totalQuantity = batches.reduce(
           (sum, batch) => sum + batch.quantityRemaining,
           0
         );
@@ -48,8 +47,8 @@ class StockAlertService {
           let supplierName: string | undefined;
           let leadTimeDays: number = 7;
 
-          if (drug.batches.length > 0) {
-            const batch = drug.batches[0];
+          if (batches.length > 0) {
+            const batch = batches[0];
             if (batch.supplierId) {
               const supplier = await prisma.supplier.findUnique({
                 where: { id: batch.supplierId },
@@ -68,7 +67,7 @@ class StockAlertService {
           const reorderQuantity = Math.ceil(drug.maxStockLevel * 1.5);
 
           // Calculate estimated loss if stockout occurs
-          const estimatedRevenue = this.estimateMonthlyRevenue(drug.id);
+          const estimatedRevenue = await this.estimateMonthlyRevenue(drug.id);
 
           lowStockAlerts.push({
             drugName: drug.name,

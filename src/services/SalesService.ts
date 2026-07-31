@@ -39,7 +39,7 @@ export class SalesService {
                 });
 
                 // 3. Calculate total available stock
-                const totalAvailable = validBatches.reduce((sum, batch) => sum + batch.quantityRemaining, 0);
+                const totalAvailable = validBatches.reduce((sum: number, batch: { quantityRemaining: number }) => sum + batch.quantityRemaining, 0);
 
                 if (totalAvailable < quantity) {
                     const drugName = (await tx.drug.findUnique({ where: { id: drugId } }))?.name || drugId;
@@ -103,7 +103,6 @@ export class SalesService {
                 include: {
                     items: {
                         include: {
-                            drug: true,
                             batch: true
                         }
                     }
@@ -134,7 +133,7 @@ export class SalesService {
         return await prisma.sale.findMany({
             take: limit,
             orderBy: {
-                createdAt: 'desc'
+                soldAt: 'desc'
             },
             include: {
                 items: {

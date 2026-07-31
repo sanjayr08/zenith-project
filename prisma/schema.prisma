@@ -23,6 +23,8 @@ model User {
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
 
+  sales               Sale[]
+
   @@index([email])
   @@index([role])
   @@map("users")
@@ -50,6 +52,7 @@ model Drug {
   minReorderLevel Int              @default(10)
   maxStockLevel   Int              @default(100)
   batches         PurchaseBatch[]
+  saleItems       SaleItem[]
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 
@@ -84,6 +87,7 @@ model Sale {
   totalAmount Float
   soldAt      DateTime    @default(now())
   soldBy      String?      // UserId
+  user        User?       @relation(fields: [soldBy], references: [id])
   items       SaleItem[]
   
   @@map("sales")
@@ -97,6 +101,7 @@ model SaleItem {
   batchId       String
   batch         PurchaseBatch  @relation(fields: [batchId], references: [id])
   drugId        String
+  drug          Drug           @relation(fields: [drugId], references: [id])
   
   quantitySold  Int
   sellingPrice  Float
@@ -134,7 +139,7 @@ model DatasetAnalysis {
   uploadedAt  DateTime @default(now())
   
   // AI Analysis Results
-  summary     String   @db.Text
+  summary     String
   insights    Json     // Key insights, trends, anomalies
   metrics     Json     // Calculated metrics
   
@@ -142,11 +147,10 @@ model DatasetAnalysis {
   rowCount    Int
   periodStart DateTime?
   periodEnd   DateTime?
-  
+  filePath    String?
+
   @@map("dataset_analyses")
 }
-
-
 
 model Subscription {
   id               String             @id @default(uuid())
@@ -283,3 +287,15 @@ model EmailLog {
   @@index([status, retryCount])
   @@map("email_logs")
 }
+
+model ChatMessage {
+  id          String   @id @default(uuid())
+  userId      String
+  message     String
+  response    String
+  datasetIds  Json?
+  createdAt   DateTime @default(now())
+
+  @@map("chat_messages")
+}
+
